@@ -233,8 +233,8 @@
 
   .map-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 7px;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
   }
 
   .choice-btn {
@@ -242,11 +242,11 @@
     border: 1px solid rgba(0, 243, 255, 0.35);
     border-radius: 10px;
     color: #c8f6ff;
-    padding: 8px 6px;
+    padding: 8px 4px;
     font-family: 'Orbitron', sans-serif;
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 700;
-    letter-spacing: 1px;
+    letter-spacing: 0.6px;
     cursor: pointer;
     transition: all 0.15s ease;
     text-align: center;
@@ -735,6 +735,22 @@
     <div class="slider-group">
       <div class="slider-box">
         <div class="slider-head">
+          <span>MOUSE X SENS</span>
+          <span id="mouseSensValLabel">50%</span>
+        </div>
+        <input id="mouseSensSlider" class="tron-slider" type="range" min="10" max="100" step="1" value="50" />
+      </div>
+      <div class="slider-box" style="display:flex;flex-direction:column;justify-content:space-between;">
+        <div class="slider-head" style="margin-bottom:2px;">
+          <span>INVERT Y AXIS</span>
+        </div>
+        <button class="mini-btn off" id="btnInvertY" type="button" style="width:100%;padding:5px 8px;">OFF</button>
+      </div>
+    </div>
+
+    <div class="slider-group">
+      <div class="slider-box">
+        <div class="slider-head">
           <span>CIVILIANS</span>
           <span id="civValLabel">20</span>
         </div>
@@ -970,6 +986,7 @@
 
   const MAPS = [
     { id: 'city',      name: 'City' },
+    { id: 'town',      name: 'Town' },
     { id: 'skybridge', name: 'Skybridge' },
     { id: 'citadel',   name: 'Citadel' },
     { id: 'jungle',    name: 'Jungle' }
@@ -1052,13 +1069,16 @@
   // ============================================================
   let selectedColor = COLORS[0];
   let selectedStyle = TANK_STYLES[0].id;
-  let selectedMapId = MAPS[0].id;
+  let selectedMapId = MAPS[0].id; // 'city' (new Cinema 4D map)
   let localCallsign = (localStorage.getItem('wartanks_callsign') || 'GRID-PILOT').toUpperCase();
   let highScore = parseInt(localStorage.getItem('wartanks_high') || '0', 10) || 0;
   let crtLevel = parseInt(localStorage.getItem('wartanks_crt_v2') ?? '100', 10);
   if (isNaN(crtLevel)) crtLevel = 100;
   let glowLevel = parseInt(localStorage.getItem('wartanks_glow_v2') ?? '60', 10);
   if (isNaN(glowLevel)) glowLevel = 60;
+  let mouseSensX = parseInt(localStorage.getItem('wartanks_mouse_sens_x') ?? '50', 10);
+  if (isNaN(mouseSensX)) mouseSensX = 50;
+  let invertYAxis = localStorage.getItem('wartanks_invert_y') === 'true';
   let civCountSetting = parseInt(localStorage.getItem('wartanks_civ_count') ?? '20', 10);
   if (isNaN(civCountSetting)) civCountSetting = 20;
   let aiCountSetting = parseInt(localStorage.getItem('wartanks_ai_count') ?? '5', 10);
@@ -1158,24 +1178,21 @@
 
   function renderGlowPass() {
     if (glowLevel <= 0) return;
-    const frac = glowLevel / 100; // 0..1
+    const frac = glowLevel / 100;
     const gw = glowCanvas.width;
     const gh = glowCanvas.height;
     glowCtx.clearRect(0, 0, gw, gh);
     glowCtx.globalCompositeOperation = 'lighter';
 
-    // Layer 1: tight inner neon halo
     const passes = frac > 0.55 ? 3 : 2;
     glowCtx.filter = `blur(${(2 + frac * 5).toFixed(1)}px)`;
     glowCtx.globalAlpha = Math.min(0.85, frac * 0.85);
     glowCtx.drawImage(renderer.domElement, 0, 0, gw, gh);
 
-    // Layer 2: mid bloom
     glowCtx.filter = `blur(${(5 + frac * 11).toFixed(1)}px)`;
     glowCtx.globalAlpha = Math.min(0.75, frac * 0.72);
     glowCtx.drawImage(renderer.domElement, 0, 0, gw, gh);
 
-    // Layer 3: intense outer aura for high settings (up to 6x total intensity)
     if (passes === 3) {
       glowCtx.filter = `blur(${(10 + frac * 16).toFixed(1)}px)`;
       glowCtx.globalAlpha = Math.min(0.65, (frac - 0.35) * 0.9);
@@ -1292,7 +1309,6 @@
       hullGeo.translate(0, 1.55, 0);
       hullGroup.add(makeWirePrism(hullGeo, colorNum, fillMat, thick));
 
-      // Side triangular track fins
       const finL = makeWireBox(0.75, 0.9, 4.4, colorNum, fillMat, thick);
       finL.position.set(-2.3, 0.55, 0.7);
       finL.rotation.y = 0.22;
@@ -1302,7 +1318,6 @@
       finR.rotation.y = -0.22;
       hullGroup.add(finR);
 
-      // Triangular turret
       const tShape = new THREE.Shape();
       tShape.moveTo(0, -1.9);
       tShape.lineTo(1.5, 1.3);
@@ -1318,7 +1333,6 @@
       turretGroup.add(barrel);
 
     } else if (styleId === 'titan') {
-      // Heavy armored fortress with twin cannons
       const body = makeWireBox(4.4, 1.5, 5.4, colorNum, fillMat, thick);
       body.position.set(0, 1.0, 0);
       hullGroup.add(body);
@@ -1342,7 +1356,6 @@
       turretGroup.add(bR);
 
     } else if (styleId === 'spectre') {
-      // Sleek stealth low-profile hover-wedge
       const body = makeWireBox(3.6, 0.9, 5.6, colorNum, fillMat, thick);
       body.position.set(0, 0.85, 0);
       hullGroup.add(body);
@@ -1365,7 +1378,6 @@
       turretGroup.add(barrel);
 
     } else if (styleId === 'arachnid') {
-      // 6-legged animated spider walker tank
       const core = makeWirePrism(new THREE.OctahedronGeometry(1.9, 0), colorNum, fillMat, thick);
       core.scale.set(1.15, 0.65, 1.35);
       core.position.set(0, 1.65, 0);
@@ -1398,12 +1410,10 @@
       turretGroup.add(barrel);
 
     } else if (styleId === 'scorpion') {
-      // Animated walking legs + pincers + curved overhead stinger tail cannon
       const body = makeWireBox(2.6, 1.1, 4.4, colorNum, fillMat, thick);
       body.position.set(0, 1.45, 0.2);
       hullGroup.add(body);
 
-      // Pincers
       for (const side of [-1, 1]) {
         const arm = makeWireBox(0.55, 0.5, 2.2, colorNum, fillMat, thick);
         arm.position.set(side * 1.75, 1.35, -2.2);
@@ -1411,7 +1421,6 @@
         hullGroup.add(arm);
       }
 
-      // 6 walking legs
       const legZ = [-0.9, 0.2, 1.3];
       for (let i = 0; i < 3; i++) {
         for (const side of [-1, 1]) {
@@ -1430,7 +1439,6 @@
         }
       }
 
-      // Arched scorpion stinger tail
       const tail1 = makeWireBox(0.85, 0.85, 1.4, colorNum, fillMat, thick);
       tail1.position.set(0, 2.2, 2.1);
       tail1.rotation.x = 0.65;
@@ -1467,7 +1475,6 @@
       tur.position.set(0, 2.25, 0.1);
       turretGroup.add(tur);
 
-      // Smaller horns mounted on top of the Bull tank's turret crest
       for (const side of [-1, 1]) {
         const hornBase = makeWireBox(0.26, 0.55, 0.26, colorNum, fillMat, thick);
         hornBase.position.set(side * 1.05, 3.0, -0.35);
@@ -1487,7 +1494,6 @@
       turretGroup.add(barrel);
     }
 
-    // Shield aura ring (hidden unless shield power-up active)
     const shieldGeo = new THREE.SphereGeometry(3.7, 14, 10);
     const shieldMesh = new THREE.LineSegments(
       new THREE.EdgesGeometry(shieldGeo),
@@ -1580,7 +1586,6 @@
     hangarPreviewGroup.add(hangarTankObj.root);
   }
 
-  // Ground aiming reticle
   (function buildReticle() {
     const rGeo = new THREE.RingGeometry(1.1, 1.4, 24);
     rGeo.rotateX(-Math.PI / 2);
@@ -1602,7 +1607,6 @@
   let customCivSpawns = [];
   let activeSpawnPads = SPAWN_PADS;
 
-  // Parses Cinema 4D or standard Wavefront .OBJ text into a compact custom map layout
   function parseObjToCustomMap(objText, fileName) {
     const allVerts = [];
     const objects = [];
@@ -1685,7 +1689,6 @@
       if (lower.startsWith('bridge')) {
         mapData.bridges.push({ x: cx, z: cz, w, d, elev: +maxY.toFixed(2) });
       } else if (lower.startsWith('ramp')) {
-        // Auto-detect slope direction directly from the highest vertices
         const topVerts = verts.filter(v => v.y >= maxY - 0.5);
         let topAvgX = cx, topAvgZ = cz;
         if (topVerts.length > 0) {
@@ -1776,7 +1779,6 @@
   }
 
   function addBridgeRamp(x, z, w, len, elev = 10.5, dir = 'E', colorNum = 0x00f3ff) {
-    // Wedge geometry rising from 0 to elev along dir (N=-Z, S=+Z, E=+X, W=-X)
     const shape = new THREE.Shape();
     shape.moveTo(-len * 0.5, 0);
     shape.lineTo(len * 0.5, 0);
@@ -1818,7 +1820,6 @@
     const trunkCol = 0x00e5ff;
     const frondCol = 0x39ff14;
 
-    // Segmented curved trunk
     let ty = 0;
     let tx = 0;
     for (let i = 0; i < 6; i++) {
@@ -1834,7 +1835,6 @@
       tx += i * 0.09;
     }
 
-    // Lush swaying crown with 8 arching fronds
     const crown = new THREE.Group();
     crown.position.set(tx, ty, 0);
     for (let f = 0; f < 8; f++) {
@@ -1857,7 +1857,6 @@
     arenaGroup.add(g);
 
     palmTrees.push({ crown, phase: (x * 0.13 + z * 0.19) });
-    // Small trunk collision
     obstacles.push({
       x, z, w: 1.4, h: 12, d: 1.4,
       minX: x - 0.7, maxX: x + 0.7,
@@ -1868,28 +1867,23 @@
     });
   }
 
-  // Remodeled Crashed Car (matches building color, proper chassis, cabin, trunk, 4 wheels & windshield-hinged popped hood)
   function buildCrashedCar(x, z, yaw = 0, colorNum = 0x00d9ff) {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = yaw;
 
-    // Main lower chassis
     const chassis = makeWireBox(3.1, 0.85, 6.4, colorNum, DARK_FILL_MAT, false);
     chassis.position.set(0, 0.72, 0);
     g.add(chassis);
 
-    // Cabin roof
     const cabin = makeWireBox(2.6, 0.9, 2.5, colorNum, DARK_FILL_MAT, false);
     cabin.position.set(0, 1.52, 0.45);
     g.add(cabin);
 
-    // Rear trunk lip
     const trunk = makeWireBox(2.8, 0.32, 1.55, colorNum, DARK_FILL_MAT, false);
     trunk.position.set(0, 1.25, 2.35);
     g.add(trunk);
 
-    // Windshield-hinged popped hood (hinged at Z = -0.8, pitched up cleanly toward front)
     const hoodPivot = new THREE.Group();
     hoodPivot.position.set(0, 1.15, -0.8);
     hoodPivot.rotation.x = 0.42;
@@ -1898,7 +1892,6 @@
     hoodPivot.add(hood);
     g.add(hoodPivot);
 
-    // 4 wireframe wheels
     const wheelGeo = new THREE.CylinderGeometry(0.46, 0.46, 0.42, 10);
     wheelGeo.rotateZ(Math.PI * 0.5);
     const wheelCoords = [
@@ -1962,7 +1955,78 @@
     let wreckSpots = [];
 
     if (mapId === 'city') {
-      // Urban City grid with tall towers, cover walls, palm boulevards & crashed cars
+      // Built-in Cinema 4D Metropolis (wartanks_level_01_v1)
+      // 5 Elevated Bridges (Y = 10.5)
+      addBridgePlatform(-43.35, 106.32,  80.00, 18.00, 10.5, 0x00f3ff); // bridge_01.2
+      addBridgePlatform(-81.76, -59.00,  18.00, 80.00, 10.5, 0x00f3ff); // bridge_01
+      addBridgePlatform( 15.40, -28.09, 175.74, 18.00, 10.5, 0x00f3ff); // bridge_01.1
+      addBridgePlatform(  0.00, -59.00,  80.00, 18.00, 10.5, 0x00f3ff); // bridge_01_2
+      addBridgePlatform(  0.00, -10.04,  18.00, 80.00, 10.5, 0x00f3ff); // bridge_01.1_1
+
+      // 9 Ramps (auto-oriented to exact OBJ slope directions)
+      addBridgeRamp(  13.65,  106.32, 18.0, 34.0, 10.5, 'W', 0x00f3ff); // ramp_E_01.1
+      addBridgeRamp(-100.35,  106.32, 18.0, 34.0, 10.5, 'E', 0x00f3ff); // ramp_W_01.1
+      addBridgeRamp( -81.76,   -2.00, 18.0, 34.0, 10.5, 'N', 0x00f3ff); // ramp_E_01
+      addBridgeRamp( -81.76, -116.00, 18.0, 34.0, 10.5, 'S', 0x00f3ff); // ramp_W_01
+      addBridgeRamp( -57.00,  -59.00, 18.0, 34.0, 10.5, 'E', 0x00f3ff); // ramp_E_01_2
+      addBridgeRamp(  57.00,  -59.00, 18.0, 34.0, 10.5, 'W', 0x00f3ff); // ramp_W_01_2
+      addBridgeRamp( 120.27,  -28.05, 18.0, 34.0, 10.5, 'W', 0x00f3ff); // ramp_W_01.1_1
+      addBridgeRamp(  -0.73,  -85.09, 18.0, 34.0, 10.5, 'S', 0x00f3ff); // ramp_W_01.2
+      addBridgeRamp(   0.07,   46.95, 18.0, 34.0, 10.5, 'N', 0x00f3ff); // ramp_W_01.3
+
+      // 5 Buildings
+      addObstacleBox(  0.00,    0.00, 17.61,  9.36, 37.98, 0x00d9ff, 0.40); // building_01
+      addObstacleBox(-38.40,  -97.67, 24.00, 56.01, 20.00, 0x00d9ff, 0.00); // building_02
+      addObstacleBox( 68.00,   70.00, 24.00, 76.45, 20.00, 0x00d9ff, 0.00); // building_03
+      addObstacleBox(-84.15,   70.00, 24.00, 48.06, 20.00, 0x00d9ff, 0.00); // building_03.1
+      addObstacleBox( 64.01, -126.51, 24.00, 48.06, 20.00, 0x00d9ff, 0.00); // building_03.3
+
+      // 3 Tactical Cover Walls
+      addObstacleBox(-121.36, -57.89,  4.00, 8.00, 79.71, 0x00f3ff, 0.00); // wall_01
+      addObstacleBox( 121.21,  18.05, 28.00, 8.00,  4.00, 0x00f3ff, 0.00); // wall_02
+      addObstacleBox(  93.60, 127.41, 53.84, 8.00,  4.00, 0x00f3ff, 0.00); // wall_02.1
+
+      // 8 Palm Trees
+      palmSpots = [
+        { x:  -18.16, z:  36.47 },
+        { x:   18.35, z:  10.97 },
+        { x:   58.51, z: 127.39 },
+        { x:  127.24, z: 126.20 },
+        { x: -106.74, z:  61.56 },
+        { x: -113.18, z:  52.10 },
+        { x:  140.17, z: -89.74 },
+        { x:  134.88, z: -74.54 }
+      ];
+
+      // 5 Crashed Cars
+      wreckSpots = [
+        { x:   17.21, z:   50.19, yaw: 0,               color: 0x00d9ff },
+        { x:   75.44, z:    8.57, yaw: 0,               color: 0x00d9ff },
+        { x:   42.17, z: -128.63, yaw: 0,               color: 0x00d9ff },
+        { x: -131.10, z:  -93.13, yaw: 0,               color: 0x00d9ff },
+        { x:  -43.25, z:  146.17, yaw: Math.PI * 0.5,   color: 0x00d9ff }
+      ];
+
+      // 4 Health Pickups
+      healthSpawns = [
+        { x:   0.00, z: -59.00, y: 10.50 },
+        { x: -40.21, z: 106.40, y: 10.67 },
+        { x:   0.00, z:  24.80, y:  0.09 },
+        { x:  92.52, z: 142.91, y:  0.09 }
+      ];
+
+      // 6 Custom Spawn Points (including elevated bridge spawn)
+      activeSpawnPads = [
+        { x:  132.32, z:  102.84, y:  0.00 },
+        { x:  123.85, z: -125.33, y:  0.00 },
+        { x:  -81.94, z:  -59.25, y: 10.64 },
+        { x: -126.30, z: -127.96, y:  0.00 },
+        { x:  -40.44, z:   62.35, y:  0.00 },
+        { x: -133.91, z:  136.27, y:  0.00 }
+      ];
+
+    } else if (mapId === 'town') {
+      // Former City map — now named Town
       addObstacleBox(-58, -58, 22, 26, 22, 0x00d9ff);
       addObstacleBox( 58, -58, 22, 30, 22, 0x00d9ff);
       addObstacleBox(-58,  58, 22, 22, 22, 0x00d9ff);
@@ -1974,7 +2038,6 @@
       addObstacleBox(0, -104, 26, 16, 16, 0x00d9ff);
       addObstacleBox(0,  104, 26, 16, 16, 0x00d9ff);
 
-      // Cover walls
       addObstacleBox(-32, 0, 4, 7.5, 22, 0x00f3ff);
       addObstacleBox( 32, 0, 4, 7.5, 22, 0x00f3ff);
       addObstacleBox(0, -34, 22, 7.5, 4, 0x00f3ff);
@@ -2001,7 +2064,6 @@
       ];
 
     } else if (mapId === 'skybridge') {
-      // Cross-shaped elevated skybridge with 4 ramps + 8 crashed cars
       addBridgePlatform(0, 0, 112, 18, 10.5, 0x00f3ff);
       addBridgePlatform(0, 0, 18, 112, 10.5, 0x00f3ff);
       addBridgeRamp(-73, 0, 18, 34, 10.5, 'E', 0x00f3ff);
@@ -2009,13 +2071,11 @@
       addBridgeRamp(0, -73, 18, 34, 10.5, 'S', 0x00f3ff);
       addBridgeRamp(0,  73, 18, 34, 10.5, 'N', 0x00f3ff);
 
-      // Corner towers
       addObstacleBox(-68, -68, 22, 28, 22, 0x00d9ff);
       addObstacleBox( 68, -68, 22, 28, 22, 0x00d9ff);
       addObstacleBox(-68,  68, 22, 28, 22, 0x00d9ff);
       addObstacleBox( 68,  68, 22, 28, 22, 0x00d9ff);
 
-      // Ground cover walls
       addObstacleBox(-36, -36, 16, 7.5, 4, 0x00f3ff);
       addObstacleBox( 36,  36, 16, 7.5, 4, 0x00f3ff);
       addObstacleBox(-36,  36, 4, 7.5, 16, 0x00f3ff);
@@ -2025,7 +2085,6 @@
         { x: -112, z: -48 }, { x: 112, z: -48 }, { x: -112, z: 48 }, { x: 112, z: 48 }
       ];
 
-      // 8 crashed car obstacles around Skybridge
       wreckSpots = [
         { x: -45, z: -20, yaw: 0.4, color: 0x00d9ff },
         { x:  45, z:  20, yaw: 1.9, color: 0x00d9ff },
@@ -2045,12 +2104,10 @@
       ];
 
     } else if (mapId === 'citadel') {
-      // Fortress Citadel — NO palm trees
       addBridgePlatform(0, 0, 44, 44, 10.5, 0x00f3ff);
       addBridgeRamp(-39, 0, 16, 34, 10.5, 'E', 0x00f3ff);
       addBridgeRamp( 39, 0, 16, 34, 10.5, 'W', 0x00f3ff);
 
-      // Fortress bastion walls
       addObstacleBox(-66, -66, 32, 16, 8, 0x00d9ff);
       addObstacleBox(-66, -54, 8, 16, 32, 0x00d9ff);
       addObstacleBox( 66, -66, 32, 16, 8, 0x00d9ff);
@@ -2060,7 +2117,6 @@
       addObstacleBox( 66,  66, 32, 16, 8, 0x00d9ff);
       addObstacleBox( 66,  54, 8, 16, 32, 0x00d9ff);
 
-      // Outer watchtowers
       addObstacleBox(0, -106, 22, 32, 18, 0x00d9ff);
       addObstacleBox(0,  106, 22, 32, 18, 0x00d9ff);
       addObstacleBox(-106, 0, 18, 32, 22, 0x00d9ff);
@@ -2081,12 +2137,10 @@
       ];
 
     } else if (mapId === 'jungle' || mapId === 'forest') {
-      // Dense wireframe palm Jungle with only 3 small scattered buildings
       addObstacleBox(-62, -52, 16, 14, 16, 0x00d9ff);
       addObstacleBox( 68,  48, 16, 16, 16, 0x00d9ff);
       addObstacleBox( -8,  66, 18, 12, 14, 0x00d9ff);
 
-      // Deterministic dense palm grove across the arena
       let seed = 1337;
       const rand = () => {
         seed = (seed * 16807) % 2147483647;
@@ -2095,7 +2149,6 @@
       for (let i = 0; i < 68; i++) {
         const px = (rand() - 0.5) * 266;
         const pz = (rand() - 0.5) * 266;
-        // Keep spawn corners & the 3 buildings clear
         if (Math.hypot(px, pz) < 16) continue;
         if (Math.abs(px) > 105 && Math.abs(pz) > 105) continue;
         if (Math.hypot(px + 62, pz + 52) < 18) continue;
@@ -2140,17 +2193,22 @@
     wreckSpots.forEach(w => buildCrashedCar(w.x, w.z, w.yaw, w.color));
   }
 
+  // Helper to evaluate a ramp's surface height at any (x, z)
+  function getRampSurfaceY(r, x, z) {
+    let t = 0;
+    if (r.dir === 'S') t = (z - r.minZ) / (r.maxZ - r.minZ);
+    else if (r.dir === 'N') t = (r.maxZ - z) / (r.maxZ - r.minZ);
+    else if (r.dir === 'E') t = (x - r.minX) / (r.maxX - r.minX);
+    else if (r.dir === 'W') t = (r.maxX - x) / (r.maxX - r.minX);
+    return Math.max(0, Math.min(1, t)) * r.yTop;
+  }
+
   // Elevation query for bridges, ramps, and drivable building roofs
   function getFloorElevation(x, z, currentY = 0) {
     let bestY = 0;
     for (const r of ramps) {
       if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ) {
-        let t = 0;
-        if (r.dir === 'S') t = (z - r.minZ) / (r.maxZ - r.minZ);
-        if (r.dir === 'N') t = (r.maxZ - z) / (r.maxZ - r.minZ);
-        if (r.dir === 'E') t = (x - r.minX) / (r.maxX - r.minX);
-        if (r.dir === 'W') t = (r.maxX - x) / (r.maxX - r.minX);
-        const ry = Math.max(0, Math.min(1, t)) * r.yTop;
+        const ry = getRampSurfaceY(r, x, z);
         if (ry <= currentY + 3.2) bestY = Math.max(bestY, ry);
       }
     }
@@ -2161,7 +2219,6 @@
         }
       }
     }
-    // Allow tanks positioned above any building to drive on its roof
     for (const o of obstacles) {
       if (o.isPerimeter || o.w < 3 || o.d < 3) continue;
       if (x >= o.minX && x <= o.maxX && z >= o.minZ && z <= o.maxZ) {
@@ -2174,11 +2231,13 @@
   }
 
   // ============================================================
-  // 9. COLLISION & X-RAY SEE-THROUGH WALLS / BUILDINGS
+  // 9. COLLISION (OBSTACLES + RAMP SIDES/BASES) & X-RAY WALLS
   // ============================================================
   function resolveCircleObstacles(x, z, r, y) {
     let nx = Math.max(-ARENA_HALF + r, Math.min(ARENA_HALF - r, x));
     let nz = Math.max(-ARENA_HALF + r, Math.min(ARENA_HALF - r, z));
+
+    // Standard solid obstacles
     for (const o of obstacles) {
       if (o.isPerimeter) continue;
       if (y + 2.8 <= o.yMin || y >= o.yMax - 0.35) continue;
@@ -2205,6 +2264,37 @@
         }
       }
     }
+
+    // Solid ramp base & side walls (blocks driving into ramp sides/back from below)
+    for (const rm of ramps) {
+      const cx = Math.max(rm.minX, Math.min(nx, rm.maxX));
+      const cz = Math.max(rm.minZ, Math.min(nz, rm.maxZ));
+      const dx = nx - cx;
+      const dz = nz - cz;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < r * r) {
+        const surfY = getRampSurfaceY(rm, cx, cz);
+        // Only block if the tank is below the ramp slope at the contact point
+        if (y < surfY - 1.35) {
+          if (d2 > 0.0001) {
+            const d = Math.sqrt(d2);
+            nx += (dx / d) * (r - d);
+            nz += (dz / d) * (r - d);
+          } else {
+            const penL = Math.abs(nx - rm.minX);
+            const penR = Math.abs(rm.maxX - nx);
+            const penT = Math.abs(nz - rm.minZ);
+            const penB = Math.abs(rm.maxZ - nz);
+            const m = Math.min(penL, penR, penT, penB);
+            if (m === penL) nx = rm.minX - r;
+            else if (m === penR) nx = rm.maxX + r;
+            else if (m === penT) nz = rm.minZ - r;
+            else nz = rm.maxZ + r;
+          }
+        }
+      }
+    }
+
     return { x: nx, z: nz };
   }
 
@@ -2214,6 +2304,11 @@
       if (o.isPerimeter) continue;
       if (x >= o.minX && x <= o.maxX && z >= o.minZ && z <= o.maxZ && y >= o.yMin && y <= o.yMax) {
         return true;
+      }
+    }
+    for (const rm of ramps) {
+      if (x >= rm.minX && x <= rm.maxX && z >= rm.minZ && z <= rm.maxZ) {
+        if (y <= getRampSurfaceY(rm, x, z)) return true;
       }
     }
     return false;
@@ -2319,7 +2414,6 @@
     meshObj.root.position.set(x, startY, z);
     meshObj.hullGroup.rotation.y = initYaw;
 
-    // Hide the local player's own nameplate so it doesn't obstruct their view
     if (!isLocal) {
       const nameSprite = createNameplateSprite(name, colorObj.hex);
       meshObj.root.add(nameSprite);
@@ -2365,7 +2459,6 @@
     };
   }
 
-  // Vertical Green Wireframe '+' Health Pickup
   function buildHealthPadMesh() {
     const root = new THREE.Group();
     const baseGeo = new THREE.RingGeometry(1.7, 2.0, 20);
@@ -2402,7 +2495,6 @@
     });
   }
 
-  // Wandering Neon Wireframe Civilians
   function buildCivilianMesh() {
     const root = new THREE.Group();
     const col = 0xff99ff;
@@ -2604,7 +2696,6 @@
     ensureAudio();
 
     if (e.button === 2) {
-      // Right-click toggles First-Person Cockpit vs Third-Person Chase
       isFirstPerson = !isFirstPerson;
       document.getElementById('fpCockpit').classList.toggle('hidden', !isFirstPerson);
       if (localPlayer) localPlayer.meshObj.root.visible = !isFirstPerson && !localPlayer.dead;
@@ -2626,8 +2717,10 @@
   window.addEventListener('mousemove', e => {
     if (gameState !== 'PLAYING' || pauseMenuOpen) return;
     if (document.pointerLockElement === renderer.domElement) {
-      localAimYaw -= e.movementX * 0.0032;
-      camState.pitch = Math.max(0.08, Math.min(0.85, camState.pitch + e.movementY * 0.002));
+      const sensX = 0.0004 + (mouseSensX / 100) * 0.0040;
+      const ySign = invertYAxis ? -1 : 1;
+      localAimYaw -= e.movementX * sensX;
+      camState.pitch = Math.max(0.08, Math.min(0.85, camState.pitch + e.movementY * 0.002 * ySign));
     }
   });
 
@@ -2651,7 +2744,7 @@
   // 12. 6-PLAYER PEERJS MULTIPLAYER ENGINE
   // ============================================================
   const mp = {
-    mode: 'SOLO', // 'SOLO' | 'HOST' | 'JOIN'
+    mode: 'SOLO',
     peer: null,
     myId: 'local',
     roomCode: '',
@@ -3278,7 +3371,6 @@
   }
 
   function applyGuestSnapshot(snap) {
-    // Process one-shot events
     if (snap.ev) {
       for (const e of snap.ev) {
         if (e.k === 'exp') { spawnBurst(e.x, e.y, e.z, e.c, 22, 32); SFX.explode(); }
@@ -3286,7 +3378,6 @@
       }
     }
 
-    // Tanks
     const seenT = new Set();
     let myTank = null;
     for (const td of snap.tanks) {
@@ -3331,7 +3422,6 @@
       }
     });
 
-    // Projectiles
     const seenP = new Set();
     for (const pd of snap.projs) {
       seenP.add(pd.id);
@@ -3349,7 +3439,6 @@
       if (!seenP.has(id)) { dynamicGroup.remove(rp.mesh); mp.remoteProjs.delete(id); }
     });
 
-    // Powerups
     const seenPU = new Set();
     for (const pu of snap.pus) {
       seenPU.add(pu.id);
@@ -3366,7 +3455,6 @@
       if (!seenPU.has(id)) { dynamicGroup.remove(rpu.mesh); mp.remotePUs.delete(id); }
     });
 
-    // Civilians
     const seenC = new Set();
     for (const cd of snap.civs) {
       seenC.add(cd.id);
@@ -3386,7 +3474,6 @@
       if (!seenC.has(id)) { dynamicGroup.remove(rc.meshObj.root); mp.remoteCivs.delete(id); }
     });
 
-    // Health Pads
     for (const hd of snap.hps) {
       let rh = mp.remoteHPs.get(hd.id);
       if (!rh) {
@@ -3461,7 +3548,6 @@
     }
     t.meshObj.shieldMesh.visible = t.powerup === 'shield';
 
-    // Full-tank mouse steering + strafing
     t.hullYaw = inp.aimYaw;
     t.turretYaw = inp.aimYaw;
 
@@ -3491,7 +3577,6 @@
     t.meshObj.hullGroup.rotation.y = t.hullYaw;
     t.meshObj.turretGroup.rotation.y = 0;
 
-    // Animate Arachnid / Scorpion walking legs
     if (t.meshObj.legs && t.meshObj.legs.length > 0) {
       if (len > 0.05) t.walkCycle += dt * (t.boostTimer > 0 ? 18 : 11);
       for (const leg of t.meshObj.legs) {
@@ -3505,7 +3590,6 @@
   }
 
   function computeAiInput(ai, allTanks, dt) {
-    // AI targets closest living tank (both human players AND other AI tanks!)
     let bestTarget = null;
     let bestDist = Infinity;
     for (const other of allTanks) {
@@ -3581,7 +3665,6 @@
     radarCtx.fillStyle = 'rgba(2, 10, 22, 0.88)';
     radarCtx.fillRect(0, 0, w, h);
 
-    // Subtle radar crosshair
     radarCtx.strokeStyle = 'rgba(0, 243, 255, 0.2)';
     radarCtx.lineWidth = 1;
     radarCtx.beginPath();
@@ -3591,27 +3674,23 @@
 
     const toR = v => ((v + ARENA_HALF) / (ARENA_HALF * 2)) * w;
 
-    // Health pads
     radarCtx.fillStyle = '#39ff14';
     for (const hp of hpList) {
       if (!hp.active) continue;
       radarCtx.fillRect(toR(hp.x) - 2, toR(hp.z) - 2, 4, 4);
     }
 
-    // Powerups
     radarCtx.fillStyle = '#ffe600';
     for (const pu of puList) {
       radarCtx.fillRect(toR(pu.x) - 2, toR(pu.z) - 2, 4, 4);
     }
 
-    // Civilians
     radarCtx.fillStyle = 'rgba(255, 153, 255, 0.55)';
     for (const c of civList) {
       if (!c.alive) continue;
       radarCtx.fillRect(toR(c.x) - 1, toR(c.z) - 1, 2, 2);
     }
 
-    // Tanks
     for (const t of tanksList) {
       if (t.dead) continue;
       radarCtx.fillStyle = t.isLocal || t.isMe ? '#ffffff' : (t.colorObj ? t.colorObj.hex : '#ff2a6d');
@@ -3639,7 +3718,6 @@
       camera.position.lerp(new THREE.Vector3(desiredX, desiredY, desiredZ), Math.min(1, dt * 10));
       camera.lookAt(t.x, t.y + 2.2, t.z);
 
-      // Update ground reticle ahead of tank
       reticleGroup.visible = !t.dead;
       const rx = t.x - backX * 26;
       const rz = t.z - backZ * 26;
@@ -3653,7 +3731,6 @@
   function stepHostOrSolo(dt, time) {
     const allTanks = [...humanPlayers, ...enemies];
 
-    // 1. Human player tanks
     for (const hp of humanPlayers) {
       const inp = hp.isLocal
         ? getLocalInput()
@@ -3661,13 +3738,11 @@
       stepTankMotion(hp, inp, dt, time);
     }
 
-    // 2. AI tanks (fight both humans and each other)
     for (const ai of enemies) {
       const inp = computeAiInput(ai, allTanks, dt);
       stepTankMotion(ai, inp, dt, time);
     }
 
-    // 3. Projectiles
     for (let i = projectiles.length - 1; i >= 0; i--) {
       const p = projectiles[i];
       p.life -= dt;
@@ -3677,7 +3752,6 @@
 
       let remove = p.life <= 0 || pointHitsObstacle(p.x, p.y, p.z);
 
-      // Hit tanks
       if (!remove) {
         for (const t of allTanks) {
           if (t.dead || t.id === p.ownerId) continue;
@@ -3702,7 +3776,6 @@
         }
       }
 
-      // Hit civilians
       if (!remove) {
         for (const civ of civilians) {
           if (!civ.alive) continue;
@@ -3730,7 +3803,6 @@
       }
     }
 
-    // 4. Powerups
     powerupSpawnTimer -= dt;
     if (powerupSpawnTimer <= 0) {
       spawnPowerup();
@@ -3756,7 +3828,6 @@
       }
     }
 
-    // 5. Health Pads (30s respawn)
     for (const hp of healthPads) {
       if (!hp.active) {
         hp.respawnTimer -= dt;
@@ -3781,7 +3852,6 @@
       }
     }
 
-    // 6. Wandering Civilians (30s respawn)
     for (const civ of civilians) {
       if (!civ.alive) {
         civ.respawnTimer -= dt;
@@ -3815,7 +3885,6 @@
       civ.meshObj.legL.rotation.x = step;
       civ.meshObj.legR.rotation.x = -step;
 
-      // Run over by any tank
       for (const t of allTanks) {
         if (t.dead) continue;
         if (Math.hypot(t.x - civ.x, t.z - civ.z) < TANK_RADIUS + 0.8 && Math.abs(t.y - civ.y) < 2.2) {
@@ -3831,7 +3900,6 @@
       }
     }
 
-    // 7. Camera, HUD, Radar & Multiplayer Sync
     updateCameraForTank(localPlayer, dt);
     updateHudForTank(localPlayer);
     if (scoreboardOpen) renderScoreboardTable('scoreboardBody');
@@ -3888,7 +3956,6 @@
     lastTime = now;
     const time = now * 0.001;
 
-    // Update particles
     for (let i = particles.length - 1; i >= 0; i--) {
       const pt = particles[i];
       pt.life -= dt;
@@ -3904,7 +3971,6 @@
       }
     }
 
-    // Gentle palm tree sway
     for (const p of palmTrees) {
       p.crown.rotation.z = Math.sin(time * 1.4 + p.phase) * 0.07;
       p.crown.rotation.x = Math.cos(time * 1.1 + p.phase) * 0.05;
@@ -3919,7 +3985,6 @@
           }
         }
       }
-      // Clear unobstructed Hangar camera offset to the right of the left menu panel
       camera.position.set(-2.6, 5.2, 10.6);
       camera.lookAt(-2.1, 1.4, 0);
     } else if (gameState === 'PLAYING') {
@@ -3956,6 +4021,30 @@
     document.getElementById('glowSlider').addEventListener('input', e => {
       glowLevel = parseInt(e.target.value, 10) || 0;
       applyGlowSetting();
+    });
+
+    // Mouse X Sensitivity slider (10%..100%, default 50%)
+    const mouseSensSlider = document.getElementById('mouseSensSlider');
+    const mouseSensLabel = document.getElementById('mouseSensValLabel');
+    mouseSensSlider.value = String(mouseSensX);
+    mouseSensLabel.textContent = `${mouseSensX}%`;
+    mouseSensSlider.addEventListener('input', e => {
+      mouseSensX = parseInt(e.target.value, 10) || 50;
+      mouseSensLabel.textContent = `${mouseSensX}%`;
+      localStorage.setItem('wartanks_mouse_sens_x', String(mouseSensX));
+    });
+
+    // Invert Y Axis toggle
+    const btnInvertY = document.getElementById('btnInvertY');
+    function syncInvertYBtn() {
+      btnInvertY.textContent = invertYAxis ? 'ON' : 'OFF';
+      btnInvertY.classList.toggle('off', !invertYAxis);
+    }
+    syncInvertYBtn();
+    btnInvertY.addEventListener('click', () => {
+      invertYAxis = !invertYAxis;
+      localStorage.setItem('wartanks_invert_y', String(invertYAxis));
+      syncInvertYBtn();
     });
 
     // Civilians count slider (0 to 240, default 20)
@@ -3998,7 +4087,7 @@
       colorGrid.appendChild(btn);
     });
 
-    // Tank Style buttons (clean, no descriptions)
+    // Tank Style buttons
     const styleGrid = document.getElementById('styleGrid');
     TANK_STYLES.forEach(st => {
       const btn = document.createElement('button');
@@ -4014,7 +4103,7 @@
       styleGrid.appendChild(btn);
     });
 
-    // Arena Map buttons
+    // Arena Map buttons (City first, then Town, Skybridge, Citadel, Jungle)
     const mapGrid = document.getElementById('mapGrid');
     const btnCustomMap = document.getElementById('btnCustomMap');
     function selectArenaButton(mapId) {
@@ -4111,7 +4200,6 @@
       btnPvP.classList.toggle('off', !mp.pvpEnabled);
     });
 
-    // Multiplayer Kill Limit & Time Limit settings
     const killLimitInput = document.getElementById('killLimitInput');
     const btnInfKills = document.getElementById('btnInfKills');
     killLimitInput.addEventListener('input', () => {
